@@ -133,6 +133,26 @@ Cookie `TOKEN` / `REFRESH_TOKEN` を読む（`pip install "zeta-py[browser]"` �
 > 2. リクエストに **`Authorization` を付けてはいけない**。失効トークンを添えると
 >    `401 AUTH_EXPIRED` になる（`send_auth=False` で送る）
 
+### 2.5 Android プロファイルで使う
+
+```python
+async with ZetaClient(language="ja", profile="android") as z:
+    z.auth.load_tokens_file("tokens.json")   # device_id も復元される
+    print(z.transport.sticky)                # X-Sticky（端末ID）
+    asm = ChatAssembly()
+    async for ev in z.rooms.send(room_id, "こんばんは", assembly=asm):
+        pass
+    z.auth.save_tokens("tokens.json")        # 次回も同じ X-Sticky を使う
+```
+
+- `X-Client-Type: app` / `X-Device-Type: android` / `X-Client-Version: 3.53.23` / `X-Sticky: <deviceId>`
+- **`X-Sticky` は固定**にすること（毎回ランダムだと端末が毎回変わる）。`save_tokens` に `device_id` が保存される。
+- 実測: **チャットは app ヘッダでも同じ `POST /v1/rooms/:roomId/messages/stream` で動く**。
+
+> クォータ系（`/v1/recommended-messages/quota` など）は
+> **web / app / app(X-Sticky無し) で完全に同一の値**が返る（実測）。
+> つまり制限はクライアント種別ではなく**アカウント/プラン単位**。
+
 ### 3. 任意のエンドポイント
 
 ```python
