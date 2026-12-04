@@ -2362,3 +2362,19 @@ LIMIT_CODES: frozenset[str] = frozenset(c for c in ERROR_CODES if any(
 def is_known(code: str) -> bool:
     return code in ERROR_CODES
 
+
+# クライアント種別で挙動が変わるコード（web のみ発火）
+WEB_ONLY_CODES: frozenset[str] = frozenset({
+    "WEB_LIMIT_EXCEEDED",
+})
+
+
+def is_web_only(code: str) -> bool:
+    """web クライアントのときだけ返るコードか。"""
+    return code in WEB_ONLY_CODES
+
+
+def is_limit_error(code: str) -> bool:
+    """上限・課金系のコードか。"""
+    return code in LIMIT_CODES
+
