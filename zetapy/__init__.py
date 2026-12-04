@@ -1,4 +1,5 @@
 from .android import AndroidClient, android_headers
+from .login import login_via_browser
 from .client import ZetaClient
 from .auth import AuthManager, Tokens
 from .errors import ApiError, AuthError, TransportError, ZetaError

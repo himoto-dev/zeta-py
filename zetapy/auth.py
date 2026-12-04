@@ -169,11 +169,12 @@ class AuthManager:
         import json
 
         data = json.load(open(path, encoding="utf-8"))
-        if data.get("device_id"):
-            self.device_id = data["device_id"]
-            self.t.sticky = data["device_id"]
         self.token_file = path
         self.load_tokens(data["access_token"], data.get("refresh_token"))
+        # JWT に did が無ければ保存値、それも無ければ生成値を使う
+        if data.get("device_id") and not (self.tokens and self.tokens.access_token):
+            self.device_id = data["device_id"]
+            self.t.sticky = data["device_id"]
 
     # ---- 内部 ------------------------------------------------------------
     def _store(self, tokens: Tokens | None) -> None:
@@ -181,4 +182,26 @@ class AuthManager:
         self.t.set_access_token(tokens.access_token if tokens else None)
 
     def load_tokens(self, access_token: str, refresh_token: str | None = None) -> None:
+        """保存トークンを読み込む。
+
+        アクセストークン（JWT）の `did` クレームは **ログイン時の端末ID**。
+        リフレッシュ要求の `deviceId` はこれと一致していないと
+        `401 AUTH_EXPIRED` になるので、ここで復元する。
+        """
         self._store(Tokens(access_token=access_token, refresh_token=refresh_token))
+        did = self._device_id_from_jwt(access_token)
+        if did:
+            self.device_id = did
+            self.t.sticky = did
+
+    @staticmethod
+    def _device_id_from_jwt(token: str) -> str | None:
+        import base64
+        import json
+
+        try:
+            payload = token.split(".")[1]
+            payload += "=" * (-len(payload) % 4)
+            return json.loads(base64.urlsafe_b64decode(payload)).get("did")
+        except Exception:
+            return None
