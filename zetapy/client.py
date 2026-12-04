@@ -32,6 +32,26 @@ class ZetaClient:
         self.auth = AuthManager(self.transport, device_id=device_id)
         self._groups: dict[str, Any] = {}
 
+    # ---- ブラウザプロファイル連携 ----------------------------------------
+    async def load_tokens_from_profile(self, profile_dir: str, *, save_to: str | None = None,
+                                       **kwargs: Any) -> Any:
+        """ログイン済みブラウザプロファイルからトークンを読み込む。
+
+        ```python
+        z = ZetaClient(language="ja", profile="web")
+        await z.load_tokens_from_profile(r"...\\work\\web\\pw_profile")
+        me = await z.call("getProfileApi")
+        ```
+        """
+        from .browser import tokens_from_profile
+
+        tokens = await tokens_from_profile(profile_dir, **kwargs)
+        self.auth.load_tokens(tokens.access_token, tokens.refresh_token)
+        self.auth.token_file = save_to
+        if save_to:
+            self.auth.save_tokens()
+        return tokens
+
     # 型付き API グループ（遅延生成）
     @property
     def users(self) -> Any:

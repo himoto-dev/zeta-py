@@ -41,6 +41,7 @@ cd zeta-py
 |---|---|
 | REST API 全 397 件の呼び出し | ✅ カタログ駆動（`client.call("listRoomsApi", ...)`） |
 | 認証（external / refresh / internal / anonymous） | ✅ |
+| ログイン済みブラウザプロファイルからトークン取得 | ✅ `load_tokens_from_profile` |
 | ルーム・メッセージ一覧・プロフィール・作品検索 | ✅ 型付きラッパあり |
 | チャット生成（SSE ストリーム） | ✅ 実測で検証済み |
 | DTO モデル（pydantic） | ✅ 3,063 クラス（自動生成） |
@@ -61,6 +62,7 @@ zetapy/
   endpoints.py         # 397 エンドポイント定義（自動生成）
   models.py            # 主要モデル（手書き）
   models_generated.py  # 3,063 DTO（自動生成）
+  browser.py           # ログイン済みプロファイルからトークン抽出（Playwright）
   stream.py            # SSE パーサ + ChatAssembly
   chat.py              # メッセージ送信
   api.py               # 型付き API グループ
@@ -94,6 +96,8 @@ z = ZetaClient(language="ja", profile="web")   # profile: "android" | "web"
 
 ### 2. 認証
 
+**A. 外部トークンから**
+
 ```python
 tokens = await z.auth.login_external(external_token)   # Kakao/LINE/Google 等のトークン
 print(tokens.access_token, tokens.refresh_token)
@@ -101,7 +105,25 @@ print(tokens.access_token, tokens.refresh_token)
 me = await z.auth.me()
 ```
 
+**B. ログイン済みブラウザプロファイルから（Web でログイン済みならこれが楽）**
+
+```python
+tokens = await z.load_tokens_from_profile(
+    r"...\pw_profile",
+    save_to=r"...\tokens.json",   # 更新後のトークンを自動保存
+)
+```
+
+Cookie `TOKEN` / `REFRESH_TOKEN` を読む（`pip install "zeta-py[browser]"` が必要）。
+
+> ⚠️ **リフレッシュトークンは単回使用（ローテーション）**。
+> 更新すると新しい値に置き換わるので、`save_to` で必ず永続化すること。
+> 使い回すと `401 AUTH_EXPIRED: Session expired` になる。
+
 トークン更新は 401 を検知して自動（`/v1/auth/tokens` の `type:"refresh"`）。
+
+> このエンドポイントだけは Body が **フラット**（`{"data": ...}` で包まない）。
+> 包むと `400 BAD_REQUEST "Failed to read HTTP message"` になる。
 
 ### 3. 任意のエンドポイント
 

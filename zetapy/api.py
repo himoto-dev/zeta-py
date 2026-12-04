@@ -15,7 +15,7 @@ class AuthApi:
 
     async def issue_token(self, data: Mapping[str, Any]) -> Any:
         """POST /v1/auth/tokens  raw（type を自分で指定する場合）"""
-        return await self._c.call("issueTokenApi", data={"data": dict(data)})
+        return await self._c.call("issueTokenApi", data=dict(data))
 
     async def tokens(self) -> Any:
         return await self._c.call("issueTokenApi")
@@ -24,7 +24,7 @@ class AuthApi:
         return await self._c.call("getConnectedExternalPlatformsApi")
 
     async def sso_code(self) -> Any:
-        return await self._c.call("generateSsoCodeApi", data={"data": {}})
+        return await self._c.call("generateSsoCodeApi", data={})
 
 
 class UsersApi:
@@ -35,13 +35,13 @@ class UsersApi:
         return await self._c.call("getProfileApi")
 
     async def check_signup(self, external_token: str) -> Any:
-        return await self._c.call("checkSignupApi", data={"data": {"externalToken": external_token}})
+        return await self._c.call("checkSignupApi", data={"externalToken": external_token})
 
     async def create(self, payload: Mapping[str, Any]) -> Any:
-        return await self._c.call("createUserApi", data={"data": dict(payload)})
+        return await self._c.call("createUserApi", data=dict(payload))
 
     async def patch_me(self, payload: Mapping[str, Any]) -> Any:
-        return await self._c.call("patchUserProfileApi", data={"data": dict(payload)})
+        return await self._c.call("patchUserProfileApi", data=dict(payload))
 
     async def logout(self) -> Any:
         return await self._c.call("logoutApi")
@@ -64,11 +64,11 @@ class RoomsApi:
         return await self._c.call("getRoomApi", path_params={"roomId": room_id})
 
     async def create(self, payload: Mapping[str, Any]) -> Any:
-        return await self._c.call("createRoomApi", data={"data": dict(payload)})
+        return await self._c.call("createRoomApi", data=dict(payload))
 
     async def update(self, room_id: str, payload: Mapping[str, Any]) -> Any:
-        return await self._c.call("updateRoomApi", path_params={"roomId": room_id},
-                                  data={"data": dict(payload)})
+        return await self._c.call("updateRoomApi", pathParams={"roomId": room_id},
+                                  data=dict(payload))
 
     async def delete(self, room_id: str) -> Any:
         return await self._c.call("deleteRoomApi", path_params={"roomId": room_id})
@@ -117,4 +117,4 @@ class PlotsApi:
         return await self._c.call("searchPlotApi", params=query or None)
 
     async def create(self, payload: Mapping[str, Any]) -> Any:
-        return await self._c.call("createPlotApi", data={"data": dict(payload)})
+        return await self._c.call("createPlotApi", data=dict(payload))

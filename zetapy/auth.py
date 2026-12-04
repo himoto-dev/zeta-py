@@ -46,16 +46,21 @@ class Tokens:
 
 
 class AuthManager:
-    def __init__(self, transport: Transport, *, device_id: str | None = None) -> None:
+    def __init__(self, transport: Transport, *, device_id: str | None = None,
+                 token_file: str | None = None) -> None:
         self.t = transport
         self.device_id = device_id or new_device_id()
         self.t.sticky = self.device_id
         self.tokens: Tokens | None = None
+        # リフレッシュトークンは単回使用（ローテーション）なので、
+        # 更新後の値を必ず永続化する必要がある。
+        self.token_file = token_file
         self.t.on_unauthorized = self.refresh
 
     # ---- トークン発行 ----------------------------------------------------
-    async def issue_token(self, body: dict[str, Any]) -> Tokens:
-        payload = await self.t.post("/v1/auth/tokens", data={"data": body}, _retry_auth=False)
+    async def issue_token(self, body: dict[str, Any]) -> Tokens:  # noqa: D401
+        # 注意: このエンドポイントは {"data": ...} で包まない「フラットな」ボディを取る
+        payload = await self.t.post("/v1/auth/tokens", data=body, _retry_auth=False)
         tokens = Tokens.from_payload(payload)
         self._store(tokens)
         return tokens
@@ -79,17 +84,21 @@ class AuthManager:
             raise AuthError("no refresh token available")
         payload = await self.t.post(
             "/v1/auth/tokens",
-            data={"data": {"deviceId": self.device_id, "type": "refresh",
-                           "refreshToken": self.tokens.refresh_token}},
+            data={"deviceId": self.device_id, "type": "refresh",
+                  "refreshToken": self.tokens.refresh_token},
             _retry_auth=False,
         )
         tokens = Tokens.from_payload(payload)
+        # サーバが新しい refresh token を返さない場合は既存を保持（単回使用ローテーション対策）
+        if not tokens.refresh_token and self.tokens and self.tokens.refresh_token:
+            tokens.refresh_token = self.tokens.refresh_token
         self._store(tokens)
+        self.save_tokens()
         return tokens
 
     # ---- サインアップ ----------------------------------------------------
     async def check_signup(self, external_token: str) -> Any:
-        return await self.t.post("/v1/users/check", data={"data": {"externalToken": external_token}},
+        return await self.t.post("/v1/users/check", data={"externalToken": external_token},
                                  _retry_auth=False)
 
     async def signup(self, *, external_token: str, name: str, username: str,
@@ -110,7 +119,7 @@ class AuthManager:
             "existingToken": existing_token,
             "timeZone": time_zone,
         }
-        return await self.t.post("/v1/users", data={"data": body}, _retry_auth=False)
+        return await self.t.post("/v1/users", data=body, _retry_auth=False)
 
     # ---- その他 ----------------------------------------------------------
     async def me(self) -> Any:
@@ -125,11 +134,37 @@ class AuthManager:
         return await self.t.get("/v1/auth/connected-external-platforms")
 
     async def generate_sso_code(self) -> Any:
-        return await self.t.post("/v1/auth/sso/code", data={"data": {}})
+        return await self.t.post("/v1/auth/sso/code", data={})
 
     async def issue_sso_access_token(self, code: str) -> Any:
-        return await self.t.post("/v1/auth/tokens/sso-access-token", data={"data": {"code": code}},
+        return await self.t.post("/v1/auth/tokens/sso-access-token", data={"code": code},
                                  _retry_auth=False)
+
+    # ---- 永続化 ----------------------------------------------------------
+    def save_tokens(self, path: str | None = None) -> None:
+        """現在のトークンを JSON に保存する（refesh 後は自動で呼ばれる）。"""
+        import json
+
+        target = path or self.token_file
+        if not target or not self.tokens:
+            return
+        payload = {
+            "access_token": self.tokens.access_token,
+            "refresh_token": self.tokens.refresh_token,
+            "device_id": self.device_id,
+        }
+        with open(target, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=1)
+
+    def load_tokens_file(self, path: str) -> None:
+        import json
+
+        data = json.load(open(path, encoding="utf-8"))
+        if data.get("device_id"):
+            self.device_id = data["device_id"]
+            self.t.sticky = data["device_id"]
+        self.token_file = path
+        self.load_tokens(data["access_token"], data.get("refresh_token"))
 
     # ---- 内部 ------------------------------------------------------------
     def _store(self, tokens: Tokens | None) -> None:
