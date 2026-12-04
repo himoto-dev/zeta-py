@@ -62,6 +62,7 @@ zetapy/
   endpoints.py         # 397 エンドポイント定義（自動生成）
   models.py            # 主要モデル（手書き）
   models_generated.py  # 3,063 DTO（自動生成）
+  android.py           # AndroidClient（app ヘッダ + X-Sticky 固定）
   browser.py           # ログイン済みプロファイルからトークン抽出（Playwright）
   stream.py            # SSE パーサ + ChatAssembly
   chat.py              # メッセージ送信
@@ -73,7 +74,36 @@ tools/
   smoke_test.py        # ネットワーク不要の自己検査
   test_transport.py    # qs / パス置換のテスト
   test_stream.py       # SSE 累積セマンティクスのテスト
+  test_android.py      # Android ヘッダ / ルート表のテスト
 ```
+
+---
+
+## Android 版 API
+
+Android アプリも **同じ `https://api.zeta-ai.io`** を使う。違いはヘッダと端末IDだけ。
+
+```python
+from zetapy import AndroidClient
+
+async with AndroidClient(language="ja") as a:
+    a.auth.load_tokens_file("tokens.json")   # device_id も復元される
+    print(a.device_id)                       # X-Sticky（固定）
+    print(await a.ask(room_id, "こんばんは"))
+    a.persist("tokens.json")                 # device_id を保存
+```
+
+| 項目 | web | android |
+|---|---|---|
+| X-Client-Type | `web` | `app` |
+| X-Device-Type | `pc_web` | `android` |
+| X-Client-Version | 3.53.64 | **3.53.23** |
+| X-Sticky | 無し | **端末ID（固定必須）** |
+| チャット | `POST /rooms/:roomId/messages/stream` | **同じ**（app ヘッダでも 200） |
+
+**実測: クォータ・フラグ・ほぼ全エンドポイントで web と app の差は無い**
+（`/v1/banners` がアプリ限定プロモで2件多い程度）。制限はアカウント/プラン単位。
+詳細は [docs/ANDROID.md](docs/ANDROID.md)。
 
 ---
 
