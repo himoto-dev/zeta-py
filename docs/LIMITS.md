@@ -71,3 +71,19 @@ X-Client-Type: app（profile=android）では原理的に発生しない。
 | REGEN_CANDIDATE_LIMIT_EXCEEDED | 候補再生成 |
 
 全 2,343 件は zetapy/error_codes.py。
+## 5. ストリーム応答ヘッダ（実測）
+
+POST /v1/rooms/:roomId/messages/stream の応答ヘッダに、サーバ判定のフラグが出る。
+
+| ヘッダ | 値（検証時） | 意味 |
+|---|---|---|
+| show-chat-option | false | チャット選択 UI の表示可否 |
+| interstitial-ad | false | インタースティシャル広告を出すか（サーバ判定） |
+
+- web / app の双方で同じ値だった（広告フラグはクライアント種別では変わらない）
+- interstitial-ad がサーバ側の判断である点が重要
+  → 広告表示は「クライアントが勝手に決める」のではなく、サーバが指示する設計
+- CORS で access-control-expose-headers: * が返るため、ブラウザ側からも読める
+
+> 無料回数のカウンタ（remain/total）はヘッダには出ない。
+> サーバ内部の状態で、上限到達時に WEB_LIMIT_EXCEEDED として現れる。
