@@ -107,6 +107,22 @@ async with AndroidClient(language="ja") as a:
 
 ---
 
+## ドキュメント
+
+調査結果は docs/ にまとめている。
+
+| ファイル | 内容 |
+|---|---|
+| [docs/AUTH_SESSION.md](docs/AUTH_SESSION.md) | セッション維持（トークンの3つの罠・単回使用ローテーション） |
+| [docs/LIMITS.md](docs/LIMITS.md) | 利用制限・クォータ実測・課金体系 |
+| [docs/ERRORS.md](docs/ERRORS.md) | エラーコード 2,343 件の分類 |
+| [docs/ANDROID.md](docs/ANDROID.md) | Android 版 API の仕様 |
+| [docs/APP_ONLY.md](docs/APP_ONLY.md) | APK と Web の差分（実測で「アプリ限定は無い」と判明） |
+| [docs/DICE.md](docs/DICE.md) | ダイスと広告プルーフ |
+| [docs/UPLOAD.md](docs/UPLOAD.md) | 画像アップロード（multipart） |
+| [docs/GENERATING_MESSAGE.md](docs/GENERATING_MESSAGE.md) | 未使用ルートの検証 |
+
+---
 ## 使い方
 
 ### 1. クライアント生成
