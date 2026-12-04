@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.env
+
+# 解析成果物・端末データ（リポジトリには含めない）
+work/
+*.xapk
+*.apk
+*.so
+*.jsonl
+pw_profile/
+dto_fields.tsv
+api_catalog.tsv
+api_params.tsv
+
+# OS
+.DS_Store
+Thumbs.db

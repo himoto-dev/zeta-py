@@ -1,0 +1,187 @@
+# zeta-py
+
+[Zeta](https://zeta-ai.io)（`com.scatterlab.messenger`）の HTTP API を Python から扱うための非公式クライアント。
+
+APK（Hermes バイトコード）の静的解析と、実通信の捕捉によって復元した仕様に基づいて実装している。
+**397 エンドポイント / 3,063 DTO / チャット SSE ストリーム** に対応。
+
+```python
+import asyncio
+from zetapy import ZetaClient, ChatAssembly
+
+async def main():
+    async with ZetaClient(language="ja", profile="web") as z:
+        z.transport.set_access_token(ACCESS_TOKEN)
+
+        asm = ChatAssembly()
+        async for ev in z.rooms.send(ROOM_ID, "おはよう", assembly=asm):
+            print(ev.kind, len(asm.text))
+        print(asm.text)
+
+asyncio.run(main())
+```
+
+---
+
+## インストール
+
+```bash
+pip install httpx pydantic
+git clone https://github.com/himoto-dev/zeta-py.git
+cd zeta-py
+```
+
+（PyPI 未公開。`PYTHONPATH` を通すか `pip install -e .` で使用）
+
+---
+
+## 何ができるか
+
+| 機能 | 状態 |
+|---|---|
+| REST API 全 397 件の呼び出し | ✅ カタログ駆動（`client.call("listRoomsApi", ...)`） |
+| 認証（external / refresh / internal / anonymous） | ✅ |
+| ルーム・メッセージ一覧・プロフィール・作品検索 | ✅ 型付きラッパあり |
+| チャット生成（SSE ストリーム） | ✅ 実測で検証済み |
+| DTO モデル（pydantic） | ✅ 3,063 クラス（自動生成） |
+| 画像アップロード（multipart） | ✅ トランスポート対応 |
+| ダイス・課金など広告プルーフが必要な機能 | ❌ 未対応（サーバ側検証あり） |
+
+---
+
+## 構成
+
+```
+zetapy/
+  config.py            # ベースURL・プロファイル（android/web）・バージョン
+  transport.py         # httpx + 共通ヘッダ + qs 直列化 + 401 リフレッシュ
+  qs.py                # qs(allowDots, arrayFormat=comma) 互換
+  auth.py              # ログイン / サインアップ / トークン更新
+  client.py            # ZetaClient（call() / users / rooms / plots）
+  endpoints.py         # 397 エンドポイント定義（自動生成）
+  models.py            # 主要モデル（手書き）
+  models_generated.py  # 3,063 DTO（自動生成）
+  stream.py            # SSE パーサ + ChatAssembly
+  chat.py              # メッセージ送信
+  api.py               # 型付き API グループ
+  errors.py
+tools/
+  gen_endpoints.py     # api_catalog.tsv -> endpoints.py
+  gen_models.py        # dto_fields.tsv  -> models_generated.py
+  smoke_test.py        # ネットワーク不要の自己検査
+  test_transport.py    # qs / パス置換のテスト
+  test_stream.py       # SSE 累積セマンティクスのテスト
+```
+
+---
+
+## 使い方
+
+### 1. クライアント生成
+
+```python
+from zetapy import ZetaClient
+
+z = ZetaClient(language="ja", profile="web")   # profile: "android" | "web"
+```
+
+| profile | ヘッダ |
+|---|---|
+| `web` | `X-Client-Type: web`, `X-Device-Type: pc_web`, `X-Client-Version: 3.53.64` |
+| `android` | `X-Client-Type: app`, `X-Device-Type: android`, `X-Client-Version: 3.53.23`, `X-Sticky: <deviceId>` |
+
+※ `X-User-Language` は `JAPANESE` のような大文字 enum。
+
+### 2. 認証
+
+```python
+tokens = await z.auth.login_external(external_token)   # Kakao/LINE/Google 等のトークン
+print(tokens.access_token, tokens.refresh_token)
+
+me = await z.auth.me()
+```
+
+トークン更新は 401 を検知して自動（`/v1/auth/tokens` の `type:"refresh"`）。
+
+### 3. 任意のエンドポイント
+
+```python
+rooms = await z.call("listRoomsApi", queryParams={"limit": 20})
+me    = await z.call("getProfileApi")
+room  = await z.call("getRoomApi", pathParams={"roomId": ROOM_ID})
+```
+
+呼び出し規約はアプリ本体と同じ `{pathParams, queryParams, data, multipart, headers}`。
+
+### 4. チャット（SSE）
+
+```python
+from zetapy import ChatAssembly
+
+asm = ChatAssembly()
+async for ev in z.rooms.send(ROOM_ID, "こんばんは", assembly=asm):
+    print(ev.kind, len(asm.text))     # IN_PROGRESS / CHAT_COMPLETE
+
+print(asm.text)                       # 完成テキスト
+print(asm.speakers)                   # [('ノア', '...'), ('ナレーター', '...')]
+print(asm.reply_message["id"])        # 確定メッセージ ID
+```
+
+---
+
+## チャットストリーム仕様（実測）
+
+```
+POST /v1/rooms/{roomId}/messages/stream
+Accept: text/event-stream
+Content-Type: application/json
+
+{"type": "TEXT", "text": "..."}
+```
+
+```
+data:{"event":"IN_PROGRESS","chunkMessage":{"contents":[...]},"index":null}
+...
+data:{"event":"CHAT_COMPLETE","replyMessage":{...},"requestMessage":{...}}
+```
+
+**`chunkMessage.contents` は累積**（毎回その時点の全文）。差分を追記すると本文が二重になる。
+実測では 30〜50 チャンク / 18〜20 秒で `CHAT_COMPLETE`。
+
+---
+
+## 再生成
+
+`api_catalog.tsv` と `dto_fields.tsv`（解析成果物）から生成する。
+
+```bash
+python tools/gen_endpoints.py --catalog api_catalog.tsv --params api_params.tsv --out zetapy/endpoints.py
+python tools/gen_models.py    --src dto_fields.tsv --out zetapy/models_generated.py
+```
+
+（`dto_fields.tsv` の書式: `class<TAB>field1,field2,...`）
+
+---
+
+## テスト
+
+```bash
+python tools/smoke_test.py      # 397 endpoints / パス置換 / モデル
+python tools/test_transport.py  # qs / パス
+python tools/test_stream.py     # SSE 累積 → CHAT_COMPLETE
+```
+
+すべてネットワーク不要。
+
+---
+
+## 制限事項
+
+- 非公式。API 仕様は予告なく変わる。
+- トークン・認証情報は各自で管理すること。
+- サーバ側で広告プルーフや購入を要求する機能（ダイスリロール等）は対象外。
+- 本リポジトリは解析手法と結果の共有を目的としており、利用は自己責任で。
+
+## License
+
+MIT
