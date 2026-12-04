@@ -118,6 +118,7 @@ class Transport:
         # 別名（Python 風）
         path_params: Mapping[str, Any] | None = None,
         params: Mapping[str, Any] | None = None,
+        send_auth: bool = True,
         _retry_auth: bool = True,
         **kwargs: Any,
     ) -> Any:
@@ -125,7 +126,9 @@ class Transport:
         qp = queryParams if queryParams is not None else params
         path = build_path(template, pp)
 
-        merged = {**self.default_headers(), **self._auth_headers()}
+        # トークン発行/更新では Authorization を付けてはいけない
+        # （失効済みトークンを添えると 401 AUTH_EXPIRED になる）
+        merged = {**self.default_headers(), **(self._auth_headers() if send_auth else {})}
         if headers:
             merged.update(headers)
 
@@ -151,7 +154,8 @@ class Transport:
                 await self.on_unauthorized()
             return await self.request(
                 method, template, pathParams=pp, queryParams=qp, data=data,
-                multipart=multipart, headers=headers, _retry_auth=False, **kwargs,
+                multipart=multipart, headers=headers, send_auth=send_auth,
+                _retry_auth=False, **kwargs,
             )
 
         if resp.status_code >= 400:

@@ -60,7 +60,7 @@ class AuthManager:
     # ---- トークン発行 ----------------------------------------------------
     async def issue_token(self, body: dict[str, Any]) -> Tokens:  # noqa: D401
         # 注意: このエンドポイントは {"data": ...} で包まない「フラットな」ボディを取る
-        payload = await self.t.post("/v1/auth/tokens", data=body, _retry_auth=False)
+        payload = await self.t.post("/v1/auth/tokens", data=body, send_auth=False, _retry_auth=False)
         tokens = Tokens.from_payload(payload)
         self._store(tokens)
         return tokens
@@ -80,12 +80,21 @@ class AuthManager:
         return await self.issue_token({"deviceId": self.device_id, "type": "anonymous"})
 
     async def refresh(self) -> Tokens:
+        """リフレッシュトークンで更新する。
+
+        ⚠️ リフレッシュトークンは **単回使用（ローテーション）**。
+        ブラウザプロファイルから読んだトークンをここで使うと、
+        そのブラウザ側のセッションが次回更新できなくなる（奪い合いになる）。
+        プロファイル由来なら `ZetaClient.load_tokens_from_profile()` を
+        呼び直して「ブラウザに更新させた Cookie」を読む方が安全。
+        """
         if not (self.tokens and self.tokens.refresh_token):
             raise AuthError("no refresh token available")
         payload = await self.t.post(
             "/v1/auth/tokens",
             data={"deviceId": self.device_id, "type": "refresh",
                   "refreshToken": self.tokens.refresh_token},
+            send_auth=False,
             _retry_auth=False,
         )
         tokens = Tokens.from_payload(payload)
@@ -99,7 +108,7 @@ class AuthManager:
     # ---- サインアップ ----------------------------------------------------
     async def check_signup(self, external_token: str) -> Any:
         return await self.t.post("/v1/users/check", data={"externalToken": external_token},
-                                 _retry_auth=False)
+                                 send_auth=False, _retry_auth=False)
 
     async def signup(self, *, external_token: str, name: str, username: str,
                      birthdate: str, gender: str | None = None,
@@ -119,7 +128,7 @@ class AuthManager:
             "existingToken": existing_token,
             "timeZone": time_zone,
         }
-        return await self.t.post("/v1/users", data=body, _retry_auth=False)
+        return await self.t.post("/v1/users", data=body, send_auth=False, _retry_auth=False)
 
     # ---- その他 ----------------------------------------------------------
     async def me(self) -> Any:
@@ -138,7 +147,7 @@ class AuthManager:
 
     async def issue_sso_access_token(self, code: str) -> Any:
         return await self.t.post("/v1/auth/tokens/sso-access-token", data={"code": code},
-                                 _retry_auth=False)
+                                 send_auth=False, _retry_auth=False)
 
     # ---- 永続化 ----------------------------------------------------------
     def save_tokens(self, path: str | None = None) -> None:

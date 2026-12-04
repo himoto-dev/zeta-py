@@ -116,14 +116,22 @@ tokens = await z.load_tokens_from_profile(
 
 Cookie `TOKEN` / `REFRESH_TOKEN` を読む（`pip install "zeta-py[browser]"` が必要）。
 
-> ⚠️ **リフレッシュトークンは単回使用（ローテーション）**。
-> 更新すると新しい値に置き換わるので、`save_to` で必ず永続化すること。
-> 使い回すと `401 AUTH_EXPIRED: Session expired` になる。
+> ⚠️ **リフレッシュトークンは単回使用（ローテーション）**
+>
+> 1回更新すると新しい値に置き換わり、古い値は即無効。しかもブラウザと
+> Python が**同じ1本を共有**しているため、片方が使うともう片方が死ぬ。
+>
+> - **プロファイル由来なら、期限切れ時は `load_tokens_from_profile()` を呼び直す**
+>   （ブラウザ側が更新した Cookie を読む＝奪い合いにならない）
+> - `auth.refresh()` は「自分でログインしてトークンを所有している」場合にのみ使う
+> - 自分で更新したら `save_to=` で必ず永続化する
 
 トークン更新は 401 を検知して自動（`/v1/auth/tokens` の `type:"refresh"`）。
 
-> このエンドポイントだけは Body が **フラット**（`{"data": ...}` で包まない）。
-> 包むと `400 BAD_REQUEST "Failed to read HTTP message"` になる。
+> **トークン API の2つの罠**
+> 1. Body は **フラット**（`{"data": ...}` で包まない）。包むと `400 Failed to read HTTP message`
+> 2. リクエストに **`Authorization` を付けてはいけない**。失効トークンを添えると
+>    `401 AUTH_EXPIRED` になる（`send_auth=False` で送る）
 
 ### 3. 任意のエンドポイント
 
