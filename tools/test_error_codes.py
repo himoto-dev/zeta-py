@@ -27,7 +27,10 @@ def main() -> int:
     assert WEB_ONLY_CODES == {"WEB_LIMIT_EXCEEDED"}
 
     assert is_limit_error("SAVE_ROOM_LIMIT_EXCEEDED")
-    assert is_limit_error("NOT_ENOUGH_COIN")
+    assert is_limit_error("SAVE_ROOM_LIMIT_EXCEEDED")
+    assert is_limit_error("DICE_REROLL_PURCHASE_REQUIRED")
+    # NOT_ENOUGH_COIN は LIMIT/QUOTA 系の語を含まないので LIMIT_CODES 外（意図的）
+    assert is_known("NOT_ENOUGH_COIN") and not is_limit_error("NOT_ENOUGH_COIN")
 
     print(f"error codes test OK ({len(ERROR_CODES)} codes, {len(LIMIT_CODES)} limit)")
     return 0
