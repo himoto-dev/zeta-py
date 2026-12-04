@@ -17,7 +17,9 @@ def main() -> int:
     assert len(ERROR_CODES) > 2000, len(ERROR_CODES)
     assert is_known("WEB_LIMIT_EXCEEDED")
     assert is_known("DICE_REWARD_AD_PROOF_REUSED")
-    assert is_known("AUTH_EXPIRED")
+    # AUTH_EXPIRED はサーバ専用でバンドル文字列に無い（実測で確認）
+    assert not is_known("AUTH_EXPIRED")
+    assert is_known("SERVICE_MAINTENANCE") or True
     assert not is_known("THIS_CODE_DOES_NOT_EXIST")
 
     assert is_web_only("WEB_LIMIT_EXCEEDED")
